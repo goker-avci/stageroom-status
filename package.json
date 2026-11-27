@@ -1,0 +1,14 @@
+{
+  "name": "stageroom-status",
+  "private": true,
+  "description": "The independent status page of Stageroom at status.stage-room.com: probes, data and a static site. No dependencies.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "probe": "node probe.mjs",
+    "build": "node build.mjs",
+    "serve": "node serve.mjs",
+    "test": "node --test"
+  },
+  "license": "UNLICENSED"
+}

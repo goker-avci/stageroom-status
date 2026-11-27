@@ -1,0 +1,93 @@
+name: Probe and publish
+
+# Every 5 minutes (GitHub may start scheduled runs late or skip some under load): probe Stageroom, rebuild the page,
+# publish it to GitHub Pages. A push to main (an incident file, a page change) rebuilds and publishes without probing.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'data/status.json'
+      - 'README.md'
+
+# Never two runs at once; a queued run waits instead of cancelling one that is publishing.
+concurrency:
+  group: status-page
+  cancel-in-progress: false
+
+permissions:
+  contents: write # commit data/status.json back
+  pages: write # deploy to GitHub Pages
+  id-token: write # required by actions/deploy-pages
+
+jobs:
+  # Tests run on pushes but never gate publishing: an incident must reach the page even if a test is broken.
+  test:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+
+  probe-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      # The published data (the github.io address redirects to status.stage-room.com once the domain is set).
+      STATUS_SEED_URL: https://goker-avci.github.io/stageroom-status/status.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Probe
+        id: probe
+        if: github.event_name != 'push'
+        run: node probe.mjs
+
+      - name: Take the newest data (no probe on push)
+        if: github.event_name == 'push'
+        run: node probe.mjs --seed-only
+
+      - name: Build
+        run: node build.mjs
+
+      # Only on a state change or when the last data commit is an hour old (probe.mjs decides), so the history
+      # stays small. The published status.json carries the data between commits.
+      - name: Commit data
+        if: steps.probe.outputs.commit == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/status.json
+          if git diff --cached --quiet; then exit 0; fi
+          if [ "${{ steps.probe.outputs.changed }}" = "true" ]; then msg="Status: state changed"; else msg="Status: hourly data"; fi
+          git commit -m "$msg [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          echo "::warning::Could not push data/status.json; the published copy still has the data."
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@v4
