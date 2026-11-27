@@ -1,0 +1,22 @@
+{
+  // A second, independent trigger for the probe workflow: GitHub starts scheduled workflows late or rarely on a
+  // quiet repository, so this tiny Worker asks GitHub every five minutes to run "Probe and publish". It is a
+  // Worker of its own on purpose: a bad deploy or an outage of Stageroom's own Worker must not stop the page
+  // that reports it. GitHub's own schedule in .github/workflows/probe.yml stays as the other source.
+  //
+  // Deploy (from this folder, with the account passed in the environment, never written here):
+  //   CLOUDFLARE_ACCOUNT_ID=… npx wrangler deploy
+  // The one secret, a fine-grained GitHub token for this repository with "Actions: read and write":
+  //   npx wrangler secret put GITHUB_TOKEN --name stageroom-status-trigger
+  // Without the secret the Worker does nothing.
+  "name": "stageroom-status-trigger",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": {
+    "GITHUB_REPO": "goker-avci/stageroom-status",
+    "WORKFLOW_FILE": "probe.yml",
+    "WORKFLOW_REF": "main"
+  }
+}

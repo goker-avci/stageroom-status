@@ -121,4 +121,14 @@ incidents/                    incident files, a template and a draft example
 data/status.json              the data
 test/                         node --test
 .github/workflows/probe.yml   schedule, build, Pages
+trigger/                      a tiny Worker of its own that asks GitHub every 5 minutes to run the probe workflow
 ```
+
+## The second trigger
+
+GitHub starts scheduled workflows late, and on a quiet repository sometimes only once in hours. `trigger/` is a
+Cloudflare Worker of its own (`stageroom-status-trigger`, cron every five minutes) that asks GitHub to run "Probe and
+publish" (`workflow_dispatch`). It is separate from Stageroom's Worker on purpose, so a bad deploy or an outage there
+does not stop this page; GitHub's own schedule remains the other source. It needs one secret, `GITHUB_TOKEN`: a
+fine-grained token for this repository only, with "Actions: read and write". Without it the Worker does nothing.
+Deploy and secret commands are in `trigger/wrangler.jsonc`.
