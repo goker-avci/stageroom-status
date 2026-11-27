@@ -4,7 +4,7 @@ name: Probe and publish
 # publish it to GitHub Pages. A push to main (an incident file, a page change) rebuilds and publishes without probing.
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '2-59/5 * * * *' # off the top of the hour: GitHub delays or drops runs scheduled at busy minutes
   workflow_dispatch:
   push:
     branches: [main]
