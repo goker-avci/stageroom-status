@@ -42,7 +42,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
     env:
       # The published data (the github.io address redirects to status.stage-room.com once the domain is set).
       STATUS_SEED_URL: https://goker-avci.github.io/stageroom-status/status.json
@@ -88,6 +88,18 @@ jobs:
         with:
           path: site
 
+      # GitHub sometimes cannot find the artifact uploaded a few seconds earlier ("No artifacts named github-pages"):
+      # about one run in ten on 28 Nov 2026. One more try after a pause; the run fails only if both tries fail.
       - name: Deploy
         id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait before the second try
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 20
+
+      - name: Deploy (second try)
+        id: deploy2
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
